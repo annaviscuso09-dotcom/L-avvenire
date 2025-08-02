@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>L'Avvenire</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #000;
+        }
+        canvas {
+            background: url('https://github.com/ottavari14/progetto/blob/main/images/SFONDO.png?raw=true') no-repeat center center;
+            background-size: cover;
+            display: block;
+        }
+        #game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            display: none;
+            color: white;
+            font-size: 30px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 24px;
+        }
+        #start-screen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    <div id="loading">Caricamento...</div>
+    <div id="start-screen">
+        <img id="gameTitle" src="https://github.com/ottavari14/progetto/blob/main/images/ALTROVE_1.png?raw=true" alt="Nome del Gioco" style="width: 600px; height: auto;">
+        <button id="startButton">START</button>
+    </div>
+    <div id="game-over">
+        <p>Game Over!</p>
+        <button id="retryButton">START</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const loadingDiv = document.getElementById("loading");
+        const startScreen = document.getElementById("start-screen");
+
+        // Imposta le dimensioni del canvas in base alla finestra
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const bombImage = new Image();
+        let gameStarted = false;
+
+        // Variabili per controllare l'immagine del titolo
+        const titleImage = new Image();
+        titleImage.src = "https://github.com/ottavari14/progetto/blob/main/images/ALTROVE_1.png?raw=true";
+        const titleX = canvas.width / 2; // Posizione X dell'immagine del titolo
+        const titleY = 20; // Posizione Y dell'immagine del titolo
+        const titleWidth = 300; // Larghezza dell'immagine del titolo
+        const titleHeight = 100; // Altezza dell'immagine del titolo
+
+        const buildingsImages = [
+            {
+                name: "Annunziata",
+                base: "https://github.com/ottavari14/progetto/blob/main/images/annunziata.png?raw=true",
+                stage1: "https://github.com/ottavari14/progetto/blob/main/images/annunziata%201.png?raw=true",
+                stage2: "https://github.com/ottavari14/progetto/blob/main/images/annunziata%202.png?raw=true",
+                position: { x: 700, y: 500 },
+                size: { width: 80, height: 120 },
+                hits: 0
+            },
+            {
+                name: "Monastero",
+                base: "https://github.com/ottavari14/progetto/blob/main/images/monastero.png?raw=true",
+                stage1: "https://github.com/ottavari14/progetto/blob/main/images/monastero1.png?raw=true",
+                stage2: "https://github.com/ottavari14/progetto/blob/main/images/monastero2.png?raw=true",
+                position: { x: 140, y: 500 },
+                size: { width: 80, height: 120 },
+                hits: 0
+            },
+            {
+                name: "Nettuno",
+                base: "https://github.com/ottavari14/progetto/blob/main/images/nettuno.png?raw=true",
+                stage1: "https://github.com/ottavari14/progetto/blob/main/images/nettuno1.png?raw=true",
+                stage2: "https://github.com/ottavari14/progetto/blob/main/images/nettuno2.png?raw=true",
+                position: { x: 250, y: 450 },
+                size: { width: 80, height: 120 },
+                hits: 0
+            },
+            {
+                name: "Palazzo 1 Destra",
+                base: "https://github.com/ottavari14/progetto/blob/main/images/pal1_dx.png?raw=true",
+                stage1: "https://github.com/ottavari14/progetto/blob/main/images/pal1_dx1_1.png?raw=true",
+                stage2: "https://github.com/ottavari14/progetto/blob/main/images/pal1_dx2_1.png?raw=true",
+                position: { x: 300, y: 600 },
+                size: { width: 80, height: 120 },
+                hits: 0
+            },
+            {
+                name: "Palazzo 2 Destra",
+                base: "https://github.com/ottavari14/progetto/blob/main/images/pal2_dx.png?raw=true",
+                stage1: "https://github.com/ottavari14/progetto/blob/main/images/pal_2dx1.png?raw=true",
+                stage2: "https://github.com/ottavari14/progetto/blob/main/images/pal2_dx2.png?raw=true",
+                position: { x: 200, y: 600 },
+                size: { width: 80, height: 120 },
+                hits: 0
+            },
+            {
+                name: "Palazzo Sinistra",
+                base: "https://github.com/ottavari14/progetto/blob/main/images/pal_sx.png?raw=true",
+                stage1: "https://github.com/ottavari14/progetto/blob/main/images/pal_sx1.png?raw=true",
+                stage2: "https://github.com/ottavari14/progetto/blob/main/images/pal_sx2.png?raw=true",
+                position: { x: 50, y: 600 },
+                size: { width: 80, height: 120 },
+                hits: 0
+            },
+            {
+                name: "Palazzo Centro",
+                base: "https://github.com/ottavari14/progetto/blob/main/images/pal_centro.png?raw=true",
+                stage1: "https://github.com/ottavari14/progetto/blob/main/images/pal_centro1.png?raw=true",
+                stage2: "https://github.com/ottavari14/progetto/blob/main/images/pal_centro2.png?raw=true",
+                position: { x: 130, y: 600 },
+                size: { width: 80, height: 120 },
+                hits: 0
+            },
+            {
+                name: "San Gregorio",
+                base: "https://github.com/ottavari14/progetto/blob/main/images/SAN%20GREGORIO.png?raw=true",
+                stage1: "https://github.com/ottavari14/progetto/blob/main/images/san%20gregorio%201%20.png?raw=true",
+                stage2: "https://github.com/ottavari14/progetto/blob/main/images/san%20gregorio%202.png?raw=true",
+                position: { x: 800, y: 450 },
+                size: { width: 100, height: 200 },
+                hits: 0
+            },
+        ];
+
+        const loadedImages = {
+            buildings: buildingsImages.map(building => ({
+                base: createImage(building.base),
+                stage1: createImage(building.stage1),
+                stage2: createImage(building.stage2)
+            }))
+        };
+
+        function createImage(src) {
+            const img = new Image();
+            img.src = src;
+            return img;
+        }
+
+        let player = { x: canvas.width / 2 - 25, y: canvas.height - 100, width: 50, height: 50, speed: 100, isJumping: false, jumpStartY: canvas.height - 100 };
+        let bombs = [];
+        let buildings = [];
+        let explosions = [];
+        let score = 0;
+        let lives = 8; // Aumentato a 8 vite
+        let gameOver = false;
+
+        const avatarImage = new Image();
+        avatarImage.src = "https://github.com/ottavari14/progetto/blob/main/images/ragazza.png?raw=true";
+
+        class Explosion {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.frame = 0;
+                this.frameTime = 0;
+                this.frameInterval = 150;
+                this.width = 100;
+                this.height = 100;
+                this.lastUpdate = Date.now();
+                this.images = [
+                    'https://github.com/ottavari14/progetto/blob/main/images/esplosione%201.png?raw=true',
+                    'https://github.com/ottavari14/progetto/blob/main/images/esplosione%202.png?raw=true',
+                    'https://github.com/ottavari14/progetto/blob/main/images/esplosione3.png?raw=true'
+                ].map(src => {
+                    const img = new Image();
+                    img.src = src;
+                    return img;
+                });
+                this.active = true;
+            }
+
+            update() {
+                if (!this.active) return false;
+                
+                const currentTime = Date.now();
+                const deltaTime = currentTime - this.lastUpdate;
+                
+                this.frameTime += deltaTime;
+                if (this.frameTime >= this.frameInterval) {
+                    this.frame++;
+                    this.frameTime = 0;
+                    
+                    if (this.frame >= this.images.length) {
+                        this.active = false;
+                        return false;
+                    }
+                }
+                
+                this.lastUpdate = currentTime;
+                return true;
+            }
+
+            draw(ctx) {
+                if (!this.active || this.frame >= this.images.length) return;
+                
+                const currentImage = this.images[this.frame];
+                if (currentImage.complete) {
+                    ctx.drawImage(
+                        currentImage,
+                        this.x - this.width / 2,
+                        this.y - this.height / 2,
+                        this.width,
+                        this.height
+                    );
+                }
+            }
+        }
+
+        document.addEventListener("keydown", movePlayer);
+        document.getElementById("retryButton").addEventListener("click", restartGame);
+        document.getElementById("startButton").addEventListener("click", startGame);
+
+        function movePlayer(event) {
+            if (gameOver) return;
+
+            if (event.key === "ArrowRight") {
+                player.x += player.speed;
+                if (player.x > canvas.width - player.width) {
+                    player.x = canvas.width - player.width; // Limita il movimento a destra
+                }
+            } else if (event.key === "ArrowLeft") {
+                player.x -= player.speed;
+                if (player.x < 0) {
+                    player.x = 0; // Limita il movimento a sinistra
+                }
+            }
+
+            if (event.key === " " && !player.isJumping) jump();
+        }
+
+        function jump() {
+            player.isJumping = true;
+            let jumpHeight = 200;
+            let jumpInterval = setInterval(() => {
+                player.y -= 10;
+                if (player.y <= player.jumpStartY - jumpHeight) {
+                    clearInterval(jumpInterval);
+                    let fallInterval = setInterval(() => {
+                        if (player.y < player.jumpStartY) {
+                            player.y += 10;
+                        } else {
+                            clearInterval(fallInterval);
+                            player.isJumping = false;
+                            player.y = player.jumpStartY; // Torna alla posizione Y di partenza
+                        }
+                    }, 10);
+                }
+            }, 10);
+        }
+
+        function createBomb() {
+            let x = Math.random() * (canvas.width - 50);
+            bombs.push({ x: x, y: 0, width: 30, height: 30, speed: Math.random() * 2 + 2 });
+        }
+
+        function createBuildings() {
+            if (buildings.length === 0) {
+                for (let i = 0; i < buildingsImages.length; i++) {
+                    buildings.push({
+                        x: buildingsImages[i].position.x,
+                        y: buildingsImages[i].position.y,
+                        width: buildingsImages[i].size.width,
+                        height: buildingsImages[i].size.height,
+                        imageIndex: i,
+                        hits: 0
+                    });
+                }
+            }
+        }
+
+        function updateGame() {
+            if (gameOver) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Disegna l'immagine del titolo
+            ctx.drawImage(titleImage, titleX - titleWidth / 2, titleY, titleWidth, titleHeight);
+
+            if (avatarImage.complete) {
+                ctx.drawImage(avatarImage, player.x, player.y - 50, player.width, player.height);
+            }
+
+            buildings.forEach((building, index) => {
+                const buildingImages = loadedImages.buildings[building.imageIndex];
+                let imageToDraw;
+
+                if (building.hits === 0 && buildingImages.base.complete) {
+                    imageToDraw = buildingImages.base;
+                } else if (building.hits === 1 && buildingImages.stage1.complete) {
+                    imageToDraw = buildingImages.stage1;
+                } else if (building.hits === 2 && buildingImages.stage2.complete) {
+                    imageToDraw = buildingImages.stage2;
+                }
+
+                // Se l'edificio è "San Gregorio", mantieni le dimensioni dello stadio base
+                if (building.name === "San Gregorio") {
+                    ctx.drawImage(buildingImages.base, building.x, building.y, building.size.width, building.size.height);
+                } else if (imageToDraw) {
+                    ctx.drawImage(imageToDraw, building.x, building.y, building.width, building.height);
+                }
+            });
+
+            explosions = explosions.filter(explosion => {
+                const isActive = explosion.update();
+                if (isActive) {
+                    explosion.draw(ctx);
+                }
+                return isActive;
+            });
+
+            bombs.forEach((bomb, index) => {
+                bomb.y += bomb.speed;
+                if (bombImage.complete) {
+                    ctx.drawImage(bombImage, bomb.x, bomb.y, bomb.width, bomb.height);
+                }
+
+                // Controlla se l'avatar tocca la bomba
+                if (
+                    bomb.x < player.x + player.width &&
+                    bomb.x + bomb.width > player.x &&
+                    bomb.y < player.y + player.height &&
+                    bomb.y + bomb.height > player.y
+                ) {
+                    // La bomba esplode e viene disinnescata
+                    bombs.splice(index, 1);
+                    score += 5; // Guadagna 5 punti
+                    return;
+                }
+
+                if (bomb.y > canvas.height) {
+                    bombs.splice(index, 1);
+                    return;
+                }
+
+                buildings.forEach((building, bIndex) => {
+                    if (
+                        bomb.x < building.x + building.width &&
+                        bomb.x + bomb.width > building.x &&
+                        bomb.y < building.y + building.height &&
+                        bomb.y + bomb.height > building.y
+                    ) {
+                        building.hits++;
+                        bombs.splice(index, 1);
+                        
+                        const explosion = new Explosion(
+                            bomb.x + bomb.width / 2,
+                            bomb.y + bomb.height / 2
+                        );
+                        explosions.push(explosion);
+                        
+                        if (building.hits >= 3) {
+                            buildings.splice(bIndex, 1);
+                            lives -= 1; // Riduci le vite quando un edificio viene distrutto
+                        }
+                    }
+                });
+            });
+
+            // Controlla se il gioco deve finire
+            if (lives <= 0) {
+                gameOver = true; // Se non ci sono più vite, termina il gioco
+                document.getElementById("game-over").style.display = "block";
+            }
+
+            ctx.fillStyle = "white";
+            ctx.font = "20px Arial";
+            ctx.fillText("Punteggio: " + score, 20, 30);
+            ctx.fillText("Vite: " + lives, canvas.width - 100, 30);
+        }
+
+        function gameLoop() {
+            if (gameStarted) {
+                updateGame();
+                requestAnimationFrame(gameLoop);
+            }
+        }
+
+        function restartGame() {
+            gameOver = false;
+            score = 0;
+            lives = 8; // Ripristina le vite a 8
+            bombs = [];
+            buildings = [];
+            explosions = [];
+            player = { x: canvas.width / 2 - 25, y: canvas.height - 100, width: 50, height: 50, speed: 5, isJumping: false, jumpStartY: canvas.height - 100 };
+            document.getElementById("game-over").style.display = "none";
+            gameStarted = true;
+            createBuildings(); // Ricrea gli edifici
+            gameLoop();
+        }
+
+        function startGame() {
+            bombImage.src = "https://github.com/ottavari14/progetto/blob/main/images/bomba.png?raw=true";
+            createBuildings();
+
+            const bombInterval = setInterval(() => {
+                if (!gameOver && gameStarted) {
+                    createBomb();
+                }
+            }, 1000);
+
+            bombImage.onload = () => {
+                loadingDiv.style.display = "none";
+                startScreen.style.display = "none"; // Nascondi lo schermo di avvio
+                gameStarted = true;
+                gameLoop();
+            };
+        }
+
+        // Ricalcola le dimensioni del canvas quando la finestra viene ridimensionata
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            player.x = canvas.width / 2 - 25; // Riposiziona il giocatore
+            player.y = canvas.height - 100; // Riposiziona il giocatore
+        });
+    </script>
+</body>
+</html>
